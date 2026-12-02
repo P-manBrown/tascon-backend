@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Verification Status:** Unverified
 - **Date:** 2026-11-19
-- **Related Files:** `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml`, `Gemfile`, `spec/spec_helper.rb`
+- **Related Files:** `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml`, `Gemfile`, `spec/spec_helper.rb`, `lefthook.yml`
 
 ## Context
 
