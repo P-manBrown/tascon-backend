@@ -11,9 +11,9 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 1. `docs/add-test-and-check-tools-ci-plan-and-spec`: この計画と、承認済みの要件・設計を写した仕様`docs/design/specs/test-and-check-tools-ci.md`だけの文書のブランチ
 2. `ci/run-checks-as-parallel-jobs`: `ci.yml`のjob`checks`の手順を、ジョブごとに分けて同時に走らせる。全部のジョブを`needs`で待つまとめ役のjob`checks`（`if: always()`付きで、1つでも成功以外なら落ちる）を足す。`rspec`も`needs`に入れる
 3. `ci/add-simplecov-and-brakeman`: SimpleCov（環境変数`COVERAGE`があるときだけ動き、行のカバレッジの率をjob`rspec`が成果物`pr-report-10-coverage`に残すだけ）と、PRへの報告のまとめ役`.github/workflows/report.yml`と、job`brakeman`（`checks`の`needs`に入れる）。`.github/dependabot.yml`に`github-actions`を足す
-4. `ci/add-codeql-and-semgrep`: `.github/workflows/codeql.yml`（job`Analyze (ruby)`。`workflow_call`とmainへのpushで動く再利用ワークフローで、`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる）を足す。`.github/dependabot.yml`に`pip`を足す。決定の記録`docs/decisions/test-and-check-tool-selection.md`を足す
+4. `ci/add-codeql-and-semgrep`: `.github/workflows/codeql.yml`（job`Analyze (ruby)`。`workflow_call`とmainへのpushで動く再利用ワークフローで、`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる）を足す。決定の記録`docs/decisions/test-and-check-tool-selection.md`を足す
 5. `ci/add-dependency-review`: job`dependency-review`（`checks`の`needs`に入れる）
-6. `ci/add-code-review-graph-report`: `.github/workflows/code-review-graph.yml`（job`report`。報告をStep Summaryに書くだけで、別のワークフローなので`checks`の`needs`に入れない）。決定の記録`docs/decisions/ci-required-and-report-only-checks.md`を足す
+6. `ci/add-code-review-graph-report`: `.github/workflows/code-review-graph.yml`（job`report`。報告をStep Summaryに書くだけで、別のワークフローなので`checks`の`needs`に入れない）。`.github/dependabot.yml`に`pip`（directory`/.github/requirements`）を足す。決定の記録`docs/decisions/ci-required-and-report-only-checks.md`を足す
 
 新しく持ち込む外の物は、Actionを40桁のコミットのSHA（行末に版のコメント）、Pythonの道具（code-review-graph）を`.github/requirements/`のhash付きのrequirements、Rubyの道具を`Gemfile.lock`で固定し、Dependabotで更新する。既存のjob`rspec`の名前と合否の条件、必須チェックに登録された名前`checks`、既存のワークフローのタグ参照、lefthook、必須チェックの設定、「Allow GitHub Actions to create and approve pull requests」の設定、GitHubのリポジトリの設定（code scanningのdefault setupを含む）は変えない。必須チェックへの登録は人が決める。
 
@@ -40,6 +40,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 - 実際のPRで`Analyze (ruby)`が、code scanningのdefault setupが有効なために落ちたら、設定は変えず、人にdefault setupを止めるよう知らせる
 - CodeQLは`codeql.yml`を再利用ワークフロー（`workflow_call`）にして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる。mainへのpushでは`codeql.yml`が直接動く。別のワークフローのままだと`needs`で待てず、必須チェックの登録を`checks`とは別に増やすことになり、必須チェックを`checks`に集める決まりに反するため。`ci.yml`に`push`（main）を足してjobを移す案は、他の全jobがmainのpushでも走るため採らなかった。
 - Semgrepは採らず、BrakemanとCodeQLにする。Semgrepの`ruby/rails`のsecurity規則51本のうち19本は`brakeman/`配下でBrakemanと重なり、29本は確かさの低い`audit/`で、規則のSHAの手更新・ライセンス・Pythonの道具のhash固定・`nosemgrep`の印8件の手間が見合わないため。Semgrepの強み（自分たちの規則を書くこと）は、今は使っていない。
+- `.github/dependabot.yml`の`pip`の項目は、Semgrepを採らないことにしたので、段4ではなく段6（`ci/add-code-review-graph-report`）で足す。`.github/requirements/`に最初のファイルが入る段に、そのファイルを更新する項目を置き、何のための項目か分かるようにするため。
 
 ## Validation and Acceptance
 
@@ -53,6 +54,6 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 8. `docs/decisions/`に新しい決定が2ファイルあり、それぞれ段4・段6に入っていて、`docs/decisions/index.md`から辿れ、`check-docs.sh`が通る
 9. `lefthook.yml`と`.lefthook/`に差分が無い。job`rspec`の名前と合否の条件、`checks`の名前が変わっていない
 10. PRが6段の一直線のスタックで、各PRの本文に、そのPRで新しくできるチェックの表示名と登録名が、実際のChecksの画面の名前のとおりに書かれている
-11. `.github/dependabot.yml`に`github-actions`（段3）と`pip`（段4、directory`/.github/requirements`）があり、既存のエントリと同じschedule・prefix・target-branchになっている
+11. `.github/dependabot.yml`に`github-actions`（段3）と`pip`（段6、directory`/.github/requirements`）があり、既存のエントリと同じschedule・prefix・target-branchになっている
 12. `ci.yml`の`checks`が、名前`checks`、`if: always()`付きで、`rspec`・分けたjob・`brakeman`・`dependency-review`を`needs`に持つ。`code-review-graph.yml`のjob`report`と`codeql.yml`のjobは`needs`に無い。`needs`のどれかが成功以外のとき`checks`が落ちる（`needs`の結果を表すJSONで`jq`の判定を確かめた）
 13. 実際のPRの上で、全部のPRの`checks`と`Check Related Documents`が通る。必須チェックの登録（GitHubの設定）は変わっていない

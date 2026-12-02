@@ -111,16 +111,16 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 #### REQ-009: Dependabot が新しく固定した物を更新する
 
 - `.github/dependabot.yml` に `package-ecosystem: "github-actions"`（directory `/`）を PR 1 で足す
-- `.github/dependabot.yml` に `package-ecosystem: "pip"`（directory `/.github/requirements`）を PR 2 で足す。PR 4 の code-review-graph の requirements も同じエントリで更新される
+- `.github/dependabot.yml` に `package-ecosystem: "pip"`（directory `/.github/requirements`）を PR 4 で足す。PR 4 の code-review-graph の requirements をこのエントリで更新する
 - どちらも既存のエントリと同じ schedule・`commit-message.prefix: "build"`・`target-branch: "main"` にする
 
 #### REQ-010: PR を道具のまとまりごとに 4 段のスタックに分け、本文にチェック名を並べる
 
 - git-spice の一直線のスタック（main から）にする。ブランチ名・PR の題名の type は実装の時に `git-spice-workflow` Skill の基準で決める
   1. PR 1: SimpleCov と Brakeman（REQ-001、REQ-002）と `github-actions` の Dependabot（REQ-009 の前半）
-  2. PR 2: CodeQL と Semgrep（REQ-004、REQ-005）と `pip` の Dependabot（REQ-009 の後半）と決定の記録 REQ-011
+  2. PR 2: CodeQL と Semgrep（REQ-004、REQ-005）と決定の記録 REQ-011
   3. PR 3: Dependency Review（REQ-006）
-  4. PR 4: code-review-graph（REQ-007）と決定の記録 REQ-012
+  4. PR 4: code-review-graph（REQ-007）と `pip` の Dependabot（REQ-009 の後半）と決定の記録 REQ-012
 - reusable workflow と matrix は使わない
 - 各 PR の本文に、その PR で新しくできるチェックの表示名と、必須チェックに登録するときの名前を並べる。名前は推測で書かず、実際の PR の Checks の画面（`gh pr checks`）で確かめた物を書く。設計が見込む名前:
   - PR 1: `CI / brakeman (pull_request)`（登録名 `brakeman`）。`CI / rspec` の名前が変わらないことも書く
@@ -217,7 +217,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 9. AC-9（REQ-011、REQ-012）: `docs/decisions/` に新しい決定が 2 ファイルあり、それぞれ REQ-010 の段（PR 2、PR 4）に入っていて、`index.md` から辿れ、`checks` ジョブの `check-docs.sh` が通る
 10. AC-10（REQ-003、REQ-013）: `lefthook.yml` と `.lefthook/` に差分が無い。既存の `rspec`・`checks` のジョブ名と合否の条件が変わっていない
 11. AC-11（REQ-010）: PR が 4 段の一直線のスタックで、各 PR の本文に、その PR で新しくできるチェックの表示名と登録名が、実際の Checks の画面の名前のとおりに書かれている
-12. AC-12（REQ-009）: `.github/dependabot.yml` に `github-actions`（PR 1）と `pip`（PR 2、directory `/.github/requirements`）があり、既存のエントリと同じ schedule・prefix・target-branch になっている
+12. AC-12（REQ-009）: `.github/dependabot.yml` に `github-actions`（PR 1）と `pip`（PR 4、directory `/.github/requirements`）があり、既存のエントリと同じ schedule・prefix・target-branch になっている
 
 ### Out Of Scope
 
@@ -395,9 +395,9 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 #### 1. 全体の形（4 段のスタック、すべて main から一直線）
 
 1. `ci/add-simplecov-and-brakeman`: SimpleCov と Brakeman。SHA 固定の Action が初めて入る段なので、`dependabot.yml` の `github-actions` もこの段で足す
-2. `ci/add-codeql-and-semgrep`: CodeQL（Ruby）と Semgrep。決定の記録「テストと確かめの道具の選び方」を足す。`dependabot.yml` に Semgrep の requirements の `pip` を足す
+2. `ci/add-codeql-and-semgrep`: CodeQL（Ruby）と Semgrep。決定の記録「テストと確かめの道具の選び方」を足す
 3. `ci/add-dependency-review`: Dependency Review
-4. `ci/add-code-review-graph-report`: code-review-graph の報告だけのワークフロー。決定の記録「必須チェックにする物としない物」を足す。`dependabot.yml` に code-review-graph の requirements の `pip` を足す
+4. `ci/add-code-review-graph-report`: code-review-graph の報告だけのワークフロー。決定の記録「必須チェックにする物としない物」を足す。`dependabot.yml` に `pip`（directory `/.github/requirements`）を足し、code-review-graph の requirements を更新する
 
 ブランチ名・PR の題名の type は実装の時に `git-spice-workflow` Skill の基準で決める（上は案）。各 PR の本文に、その PR で新しくできるチェックの表示名の一覧を書く（6 節）。
 
@@ -425,7 +425,6 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
   - `pip install --require-hashes -r .github/requirements/semgrep.txt`（`semgrep==<版>` と全依存を hash 付きで並べたファイル。`.github/requirements/semgrep.in` に直接の依存 1 行を置き、`pip-compile --generate-hashes` などで作る）
   - `semgrep scan --config "$RUNNER_TEMP/semgrep-rules/ruby/rails" --metrics=off --error`（見つかれば 0 以外で終わり、ジョブが落ちる）。規則の SHA は手で更新する（`ref:` は Dependabot の対象外）。決定の記録の Consequences に書く
   - 今の main で見つかる物があれば、この PR の中で直すか、行ごとの `# nosemgrep: <rule-id>` で外す（外す理由はコードのコメントに書く。`.claude/rules/code-comments.md` に従う）
-- `dependabot.yml` に `package-ecosystem: "pip"`、directory `/.github/requirements`
 - 決定の記録 `docs/decisions/test-and-check-tool-selection.md`（新規）と `docs/decisions/index.md` への 1 行
   - Decision: PR ごとの CI で使う道具を、SimpleCov（カバレッジの報告）・Brakeman（Rails の静的解析）・CodeQL（Ruby）・Semgrep（Rails の規則）・Dependency Review（PR で入る依存の既知の脆弱性）・code-review-graph（変更の影響の報告）にする
   - Considered Options: DeepSec（採らない）、Claude Code の `/security-review` を CI に入れる（今は採らない）、Semgrep の規則をレジストリから取る（採らない）、採用した組み合わせ。各案の長所・短所を書く。DeepSec と `/security-review` の理由は「未解決の問い」Q1・Q2 の扱いに従う
@@ -444,7 +443,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
   - ジョブ `report`（名前 `report`）: checkout（SHA 固定、`persist-credentials: false`）→ base のブランチを `git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"`（`BASE_REF` は環境変数で渡す。公式の Action と同じ）→ `actions/checkout` で `tirth8205/code-review-graph` を本体と同じ版のタグの SHA で、`sparse-checkout: scripts/render_pr_comment.py`（標準ライブラリだけを使う 1 ファイル。2026-11-18 に import を確かめた）、`path: .crg-renderer`、`persist-credentials: false` で取り出し、build の前に `mv .crg-renderer "$RUNNER_TEMP/crg-renderer"` でワークスペースの外へ移す（解析の対象に入れないため）→ `actions/setup-python`（SHA 固定）→ `pip install --require-hashes -r .github/requirements/code-review-graph.txt`（`code-review-graph==<版>` と全依存の hash）→ `code-review-graph build` → `code-review-graph detect-changes --base "origin/${BASE_REF}" > "$RUNNER_TEMP/crg-report.json"` → `python "$RUNNER_TEMP/crg-renderer/scripts/render_pr_comment.py" --input "$RUNNER_TEMP/crg-report.json" --output "$RUNNER_TEMP/crg-comment.md"`、終了コードが 0 と 4 以外なら落とす → Markdown を `$GITHUB_STEP_SUMMARY` に書く → 終了コード 4（解析が走らなかった）なら `::error::` を出して落とす
   - fail-on-risk に当たる処理（`--fail-on-risk`）は書かない。リスクの点数でジョブは落ちない
   - グラフのキャッシュは使わない（毎回 build）
-- `dependabot.yml` の `pip` の directory は PR 2 と同じ `/.github/requirements`（同じエントリで両方のファイルを更新する）
+- `dependabot.yml` に `package-ecosystem: "pip"`、directory `/.github/requirements` を足す（既存のエントリと同じ schedule・`commit-message.prefix: "build"`・`target-branch: "main"`）。code-review-graph の requirements をこのエントリで更新する
 - レンダラの取り出しの SHA は手で更新する（`ref:` は Dependabot の対象外）。本体の版を Dependabot が上げたときに合わせる必要があり、決定の記録の Consequences に書く
 - 決定の記録 `docs/decisions/ci-required-and-report-only-checks.md`（新規）と `docs/decisions/index.md` への 1 行
   - Decision: 合否を返すチェック（必須チェックの候補）は `rspec`・`checks`・`brakeman`・`semgrep`・`dependency-review`・`Analyze (ruby)` と code scanning の `CodeQL`。報告だけにする物は、カバレッジ（SimpleCov の率）・code-review-graph（fail-on-risk を付けない）・ミューテーションテスト（入れる場合）。必須チェックへの登録はユーザーが決める
