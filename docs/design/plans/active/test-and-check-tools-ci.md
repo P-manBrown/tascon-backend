@@ -11,7 +11,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 1. `docs/add-test-and-check-tools-ci-plan-and-spec`: この計画と、承認済みの要件・設計を写した仕様`docs/design/specs/test-and-check-tools-ci.md`だけの文書のブランチ
 2. `ci/run-checks-as-parallel-jobs`: `ci.yml`のjob`checks`の手順を、ジョブごとに分けて同時に走らせる。全部のジョブを`needs`で待つまとめ役のjob`checks`（`if: always()`付きで、1つでも成功以外なら落ちる）を足す。`rspec`も`needs`に入れる
 3. `ci/add-simplecov-and-brakeman`: SimpleCov（環境変数`COVERAGE`があるときだけ動き、行のカバレッジの率をjob`rspec`が成果物`pr-report-10-coverage`に残すだけ）と、PRへの報告のまとめ役`.github/workflows/report.yml`と、job`brakeman`（`checks`の`needs`に入れる）。`.github/dependabot.yml`に`github-actions`を足す
-4. `ci/add-codeql-and-semgrep`: `.github/workflows/codeql.yml`（job`Analyze (ruby)`。別のワークフローなので`checks`の`needs`に入れない）と、job`semgrep`（`checks`の`needs`に入れる。`semgrep/semgrep-rules`の`ruby/rails`を固定のSHAで取り出して使う）。今のmainでSemgrepが見つける8件は、行ごとの`nosemgrep`と理由のコメントで外す。`.github/dependabot.yml`に`pip`を足す。決定の記録`docs/decisions/test-and-check-tool-selection.md`を足す
+4. `ci/add-codeql-and-semgrep`: `.github/workflows/codeql.yml`（job`Analyze (ruby)`。`workflow_call`とmainへのpushで動く再利用ワークフローで、`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる）と、job`semgrep`（`checks`の`needs`に入れる。`semgrep/semgrep-rules`の`ruby/rails`を固定のSHAで取り出して使う）。今のmainでSemgrepが見つける8件は、行ごとの`nosemgrep`と理由のコメントで外す。`.github/dependabot.yml`に`pip`を足す。決定の記録`docs/decisions/test-and-check-tool-selection.md`を足す
 5. `ci/add-dependency-review`: job`dependency-review`（`checks`の`needs`に入れる）
 6. `ci/add-code-review-graph-report`: `.github/workflows/code-review-graph.yml`（job`report`。報告をStep Summaryに書くだけで、別のワークフローなので`checks`の`needs`に入れない）。決定の記録`docs/decisions/ci-required-and-report-only-checks.md`を足す
 
@@ -20,7 +20,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 ## Decision Log
 
 - 必須チェックに登録するのは、`ci.yml`の`checks`（と`Validate PR title`）だけにする。`checks`は、全部のジョブを`needs`で待ち、`if: always()`を付け、`needs`のどれかが成功以外なら落ちるまとめ役のjobにする。`needs`が待てるのは同じワークフローのファイルの中のjobだけなので、必須にする確かめは`ci.yml`に置く。確かめをjobごとに分けて同時に走らせ、1つにまとめるこの形は、devcontainer-featuresの`test.yaml`の`all-tests`と同じにそろえた。必須にする確かめが増えても、GitHubの必須チェックの登録は変えずに済む
-- `checks`の`needs`に入れるのは、`rspec`、`checks`の手順を分けたjob、`brakeman`、`semgrep`、`dependency-review`。入れないのは次の2つ。`Analyze (ruby)`（CodeQL）は、mainへのpushでも走らせて基準の解析をcode scanningに持たせるため別のワークフロー`codeql.yml`に置き、結果をcode scanningに上げるために`security-events: write`が要り、default setupが有効だと落ちうる。code-review-graphは報告だけで、必須にしない（決定の記録`docs/decisions/ci-required-and-report-only-checks.md`）。まとめ役が待てない別のワークフローの物は、必須チェックの登録を増やさない限り、合否でPRを止めない
+- `checks`の`needs`に入れるのは、`rspec`、`checks`の手順を分けたjob、`brakeman`、`codeql`、`semgrep`、`dependency-review`。`codeql`が呼ぶ`Analyze (ruby)`（CodeQL）は、mainへのpushでも走らせて基準の解析をcode scanningに持たせ、結果をcode scanningに上げるために`security-events: write`が要り、default setupが有効だと落ちうる。入れないのは、報告だけで必須にしないcode-review-graphの1つ（決定の記録`docs/decisions/ci-required-and-report-only-checks.md`）。まとめ役が待てない別のワークフローの物は、必須チェックの登録を増やさない限り、合否でPRを止めない
 - `checks`の手順は、リントやドキュメントの検査ごとにjobを分け、gemが要るjobだけ、既存の`actions/cache@v6`で同じキーのgemのキャッシュを使う。分ける前の`checks`と同じく、PRのhead（`github.event.pull_request.head.sha`）を取り出す。`rspec`のjobは変えない
 - PRは関心事ごとに分ける。文書だけ、`checks`のjobの分割、道具ごとの追加を別のPRにする。`checks`の分割は、名前`checks`を保ったまま1つのPRで入れる。まとめ役を別のPRに分けると、その間に必須の`checks`が実際の確かめを待たなくなるため
 - 道具はCLIをCIのステップで直接走らせ、外の物はすべて不変のIDで固定する。公式のActionをSHAで固定して使う案は、code-review-graphのcomposite Actionが中で`actions/setup-python@v7`・`actions/cache@v6`をタグで参照し、本体を版の指定なしで`pip install`するため、本体と中のActionが浮くので採らなかった。1本のPRにまとめる案は、依頼の「PRはまとまりごとに分ける」に反するため採らなかった
@@ -38,6 +38,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 - code-review-graphは解析が走らなかったとき（レンダラの終了コード4）にjobを落とし、リスクの点数では落とさない。解析していないPRを「問題なし」と見せないため
 - CodeQLは`push`（main）でも走らせる。PRの結果を比べる基準の解析をcode scanningに持たせるため
 - 実際のPRで`Analyze (ruby)`が、code scanningのdefault setupが有効なために落ちたら、設定は変えず、人にdefault setupを止めるよう知らせる
+- CodeQLは`codeql.yml`を再利用ワークフロー（`workflow_call`）にして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる。mainへのpushでは`codeql.yml`が直接動く。別のワークフローのままだと`needs`で待てず、必須チェックの登録を`checks`とは別に増やすことになり、必須チェックを`checks`に集める決まりに反するため。`ci.yml`に`push`（main）を足してjobを移す案は、他の全jobがmainのpushでも走るため採らなかった。
 
 ## Validation and Acceptance
 

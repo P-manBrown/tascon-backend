@@ -14,7 +14,7 @@ PRごとのCIはjob`rspec`と`checks`だけで、テストのカバレッジ、R
 - PRごとのCIで次の道具を使う
   - SimpleCov: テストのカバレッジの率をjob`rspec`のStep Summaryに書く
   - Brakeman: Railsの静的解析（job`brakeman`）
-  - CodeQL（Ruby）: コードの脆弱性の解析。結果はcode scanningに上がる（ワークフロー`CodeQL`）
+  - CodeQL（Ruby）: コードの脆弱性の解析。結果はcode scanningに上がる（job`codeql`）
   - Semgrep: `semgrep/semgrep-rules`の`ruby/rails`の規則（job`semgrep`）
   - Dependency Review: PRで新しく入る依存の既知の脆弱性（job`dependency-review`）
   - code-review-graph: 変更の影響の報告（ワークフロー`code-review-graph`）
@@ -30,7 +30,7 @@ PRごとのCIはjob`rspec`と`checks`だけで、テストのカバレッジ、R
 ## Consequences
 
 - Brakeman・Semgrep・Dependency Reviewは問題を見つけるとjobが落ちる。3つのjobは`ci.yml`の`checks`の`needs`に入っているため、落ちると必須チェックの`checks`も落ちる
-- CodeQLは別のワークフロー`codeql.yml`にあり、`checks`の`needs`は同じワークフローのjobしか待てないため、`checks`に含まれない。必須チェックにするかは、`checks`とは別に人が決める
+- CodeQLは`codeql.yml`を再利用ワークフローとして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に含める。mainへのpushでは`codeql.yml`が直接動き、code scanningの基準を作る
 - Semgrepの規則は`semgrep/semgrep-rules`のライセンス（Semgrep Rules License v1.0）が規則の配布を許さないと読めるため、リポジトリに写さず、CIで取り出して使う
 - Semgrepの規則のSHA（`ci.yml`のjob`semgrep`の`ref:`）はDependabotの対象外で、手で更新する
 - 今のmainでSemgrepが見つけた8件は、挙動を変えずに行ごとの`nosemgrep`と理由のコメントで外した。外した行を変えるときは、外す理由がまだ正しいかを見直す

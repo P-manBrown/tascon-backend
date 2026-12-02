@@ -1,7 +1,9 @@
 name: CodeQL
 
+# PR runs come from CI via workflow_call so that `checks` can wait for it.
+# The push to main gives code scanning a baseline.
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [main]
 

@@ -421,7 +421,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 #### 3. CodeQL と Semgrep（PR 2）
 
 - `.github/workflows/codeql.yml`（ワークフロー名 `CodeQL`）
-  - `on: pull_request` と `push: branches: [main]`。main への push でも走らせるのは、PR の結果を比べる基準（base の解析）を code scanning に持たせるため
+  - `on: workflow_call` と `push: branches: [main]`。PR では `ci.yml` のジョブ `codeql` から呼ばれ、`checks` の `needs` に入る。main への push でも直接走らせるのは、PR の結果を比べる基準（base の解析）を code scanning に持たせるため
   - `permissions`: `contents: read`、`security-events: write`
   - ジョブ `analyze`（名前 `Analyze (ruby)`）、matrix は使わない。`github/codeql-action/init`（`languages: ruby`、`build-mode: none`）→ `github/codeql-action/analyze`。どちらも SHA 固定（CodeQL の本体の版は Action の版に結び付くため、Action の SHA で固定される）
   - 結果は code scanning に上がり、GitHub が PR に `CodeQL` のチェックを付ける（アラートの重さで落ちる）。ジョブ `Analyze (ruby)` 自体は解析が走れば成功する
@@ -515,6 +515,6 @@ reusable workflow（呼び出し側・呼ばれる側）と matrix は使わな�
 - この仕様の置き場所: 承認の時点の「リポジトリには写さない」を改め、この仕様と計画をリポジトリの`docs/design/`に置いた。上の節に出る作業用の置き場（`.gc-artifacts/`）のパスは、承認の時点の記録として残す
 - スタックの段: REQ-010の4段に、文書だけのブランチと、`ci.yml`の`checks`をジョブに分けるブランチを、一番下に足して6段にした
 - 必須チェック: 登録するのは`ci.yml`の`checks`（と`Validate PR title`）だけにした。`checks`は全部のジョブを`needs`で待つまとめ役のjobで、`if: always()`を付け、1つでも成功以外なら落ちる。REQ-003の「既存のジョブを変えない」は、job`checks`の手順をジョブに分ける変更で置き換え、名前`checks`は保った
-- `checks`の`needs`に入れる物: `rspec`、分けたjob、`brakeman`（REQ-002）、`semgrep`（REQ-005）、`dependency-review`（REQ-006）。入れない物: CodeQL（REQ-004。別のワークフロー`codeql.yml`で、`needs`が待てない）、code-review-graph（REQ-007。報告だけ）
+- `checks`の`needs`に入れる物: `rspec`、分けたjob、`brakeman`（REQ-002）、`semgrep`（REQ-005）、`dependency-review`（REQ-006）、`codeql`（REQ-004。`codeql.yml`を再利用ワークフローとして呼ぶjob）。入れない物: code-review-graph（REQ-007。報告だけ）
 - 決定の記録（REQ-011・REQ-012）: 合否を返すチェックを、`checks`の`needs`に入れる物へ書き直した
 - PRへの報告（REQ-001、REQ-003）: カバレッジの率を`rspec`のStep Summaryに書く形を改め、PRへの報告は、まとめ役のワークフロー`.github/workflows/report.yml`（ワークフロー`PR report`、job`comment`）が1つのコメントに書き、同じコメントを上書きする形にした。`rspec`は、`coverage/.last_run.json`の率を短いMarkdown`coverage/pr-report.md`に書き、成果物`pr-report-10-coverage`（`actions/upload-artifact`をSHAで固定、保持7日）として残すだけで、PRにコメントを書かない。REQ-003の「`rspec`に足すのは報告のステップ1つ」は2つ（率のMarkdownを書く・成果物として残す）になった。`report.yml`は`workflow_run`（`types: completed`、`workflows`は`CI`）で動き、`pull_request`から起きた実行だけを扱う。権限は`actions: read`・`contents: read`・`pull-requests: write`で、`pull-requests: write`を持つのはこのワークフローだけ。PRのコードは取り出さず動かさず、外のActionは使わずにランナーの`gh`・`jq`・`unzip`だけで動く。実行のコミットを先頭に持つ開いたPRだけに書き、そのコミットの`pull_request`のすべての実行から名前が`pr-report-`で始まる期限切れでない成果物を集め（同じ名前は新しい方）、名前の順に並べ、届いた分だけ載せる。印`<!-- pr-report -->`で始まる`github-actions[bot]`のコメントがあれば上書きする。必須のチェックにはしない。今あるワークフローに報告を足すときは、成果物`pr-report-<2桁の順>-<中身>`を残すステップを足すだけにし、新しいワークフローを足すときだけ`report.yml`の`workflows`に1行足す。`workflow_run`のワークフローはmainにある版だけが動くため、`report.yml`がコメントを書くことはmainへのマージ後に確かめる（AC-5のうちカバレッジの部分）。code-review-graph（REQ-007）の「PRへのコメントは書かない」もこの形にそろえ、段6で改める。報告の2つのステップは`continue-on-error: true`で、報告の失敗で`rspec`を落とさない。`report.yml`はコメントを書く直前に、PRが開いていて先頭がまだそのコミットかを確かめ直す

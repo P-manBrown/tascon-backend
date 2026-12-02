@@ -265,6 +265,13 @@ jobs:
       - name: semgrep
         run: semgrep scan --config "$RUNNER_TEMP/semgrep-rules/ruby/rails" --metrics=off --error
 
+  codeql:
+    name: codeql
+    uses: ./.github/workflows/codeql.yml
+    permissions:
+      contents: read
+      security-events: write
+
   checks:
     name: checks
     if: always()
@@ -279,6 +286,7 @@ jobs:
       - check-plan-completion
       - brakeman
       - semgrep
+      - codeql
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job succeeded
