@@ -11,10 +11,10 @@ description: `ARCHITECTURE.md`・`docs/decisions/`・`docs/design/plans/`・`doc
 
 各対象について、記述内容が実コード・実際の状態と矛盾していないかを検出する。対象がディレクトリの場合は配下の全ファイルを確認する。基準ファイルは、その対象が何を記述すべきかを把握するために参照する。
 
-- `ARCHITECTURE.md`（基準: `.claude/rules/architecture-md-maintenance.md`）
-- `docs/decisions/`（基準: `.claude/rules/decisions-maintenance.md`）
-- `docs/design/plans/`（基準: `.claude/rules/plans-maintenance.md`）
-- `docs/tech-debt/`（基準: `.claude/rules/tech-debt-maintenance.md`）
+- `ARCHITECTURE.md`（基準: `.claude/rules/shared/architecture-md-maintenance.md`）
+- `docs/decisions/`（基準: `.claude/rules/shared/decisions-maintenance.md`）
+- `docs/design/plans/`（基準: `.claude/rules/shared/plans-maintenance.md`）
+- `docs/tech-debt/`（基準: `.claude/rules/shared/tech-debt-maintenance.md`）
 
 ## 手順
 

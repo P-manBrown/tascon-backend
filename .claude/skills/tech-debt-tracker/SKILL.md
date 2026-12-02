@@ -5,7 +5,7 @@ description: 技術的負債・懸念事項を`docs/tech-debt/`へ記録して�
 
 # tech-debt-tracker
 
-技術的負債・設計上の妥協・既知の制約を`docs/tech-debt/`へ、1件1ファイルで記録して追跡する。`docs/tech-debt/active/`のファイルが、残っている作業の一覧である。ファイル書式・保存規則は`.claude/rules/tech-debt-maintenance.md`を参照する。
+技術的負債・設計上の妥協・既知の制約を`docs/tech-debt/`へ、1件1ファイルで記録して追跡する。`docs/tech-debt/active/`のファイルが、残っている作業の一覧である。ファイル書式・保存規則は`.claude/rules/shared/tech-debt-maintenance.md`を参照する。
 
 ## 新規記録の手順
 

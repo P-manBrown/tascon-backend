@@ -15,6 +15,7 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit
 lib_dir="$script_dir/lib"
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$top" || exit 1
+# shellcheck source=lib/index.sh
 . "$lib_dir/index.sh"
 
 active=docs/design/plans/active
@@ -63,6 +64,7 @@ done
 # Rule 1: each move keeps the plan and has its completion records.
 for name in "${moves[@]}"; do
   after_path="$completed/$name"
+  # shellcheck disable=SC2016
   while IFS=$'\x1f' read -r kind a b; do
     case "$kind" in
       E) problem "$after_path" "$a" ;;
@@ -93,9 +95,9 @@ for name in "${moves[@]}"; do
                | ["T", (if $h == null then . else .[:$h] end), (if $h == null then "" else .[$h + 1:] end)] | join("\u001f")
              end
          end),
-      (if ($before | plan_section_lines("Validation and Acceptance"; ["結果", "根拠"]))
-          != ($after | plan_section_lines("Validation and Acceptance"; ["結果", "根拠"]))
-       then e("Validation and Acceptance differs from the active plan apart from 結果:/根拠: lines")
+      (if ($before | plan_section_lines("Verification"; ["結果", "根拠"]))
+          != ($after | plan_section_lines("Verification"; ["結果", "根拠"]))
+       then e("Verification differs from the active plan apart from 結果:/根拠: lines")
        else empty end),
       ($after | post_merge_items | to_entries[]
        | (.key + 1) as $n | .value.records as $r
@@ -121,6 +123,7 @@ for path in "${!change[@]}"; do
     *) continue ;;
   esac
   [ "${change[$path]}" = M ] || continue
+  # shellcheck disable=SC2016
   while IFS= read -r message; do
     problem "$path" "$message"
   done < <(jq_md -rn --rawfile old <(head_text "$path") --rawfile new <(index_text "$path") --arg completed "$( [[ $path == "$completed"/* ]] && echo yes)" '
