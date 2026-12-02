@@ -30,5 +30,5 @@ PRごとのCIはjob`rspec`と`checks`だけで、テストのカバレッジ、R
 
 - Brakeman・Dependency Reviewは問題を見つけるとjobが落ちる。2つのjobは`ci.yml`の`checks`の`needs`に入っているため、落ちると必須チェックの`checks`も落ちる
 - CodeQLは`codeql.yml`を再利用ワークフローとして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に含める。mainへのpushでは`codeql.yml`が直接動き、code scanningの基準を作る
-- CodeQLの指摘は、`checks`を落とさず、マージも止めない。job`codeql`は解析が失敗したときだけ落ちる。指摘でマージを止めるには、リポジトリのルールセットの「Require code scanning results」でCodeQLを必須にする。この設定は、`codeql.yml`がmainに入り、mainにCodeQLの解析結果ができてからにする。先に行うと、CodeQLの解析結果が無いPR（このスタックの下の段など）が、結果を待ったままマージできなくなる
+- CodeQLの指摘は、`checks`を落とさず、マージも止めない。job`codeql`は解析が失敗したときだけ落ちる。指摘でマージを止めるには、リポジトリのルールセットの「Require code scanning results」でCodeQLを必須にする。この設定は、`codeql.yml`がmainに入り、mainにCodeQLの解析結果ができてからにする。先に行うと、CodeQLの解析結果が無いPR（このスタックの下の段など）が、結果を待つ可能性がある
 - `.github/dependabot.yml`の`github-actions`は、既存のワークフローのタグ参照（`@v7`など）にも新しいmajorの更新のPRを出す
