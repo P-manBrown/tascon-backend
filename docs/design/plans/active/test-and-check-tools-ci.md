@@ -12,7 +12,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 2. `ci/run-checks-as-parallel-jobs`: `ci.yml`のjob`checks`の手順を、ジョブごとに分けて同時に走らせる。全部のジョブを`needs`で待つまとめ役のjob`checks`（`if: always()`付きで、1つでも成功以外なら落ちる）を足す。`rspec`も`needs`に入れる
 3. `ci/add-simplecov-and-brakeman`: SimpleCov（環境変数`COVERAGE`があるときだけ動き、行のカバレッジの率をjob`rspec`が成果物`pr-report-10-coverage`に残すだけ）と、PRへの報告のまとめ役`.github/workflows/report.yml`と、job`brakeman`（`checks`の`needs`に入れる）。`.github/dependabot.yml`に`github-actions`を足す
 4. `ci/add-codeql-and-semgrep`: `.github/workflows/codeql.yml`（job`Analyze (ruby)`。`workflow_call`とmainへのpushで動く再利用ワークフローで、`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる）を足す。決定の記録`docs/decisions/test-and-check-tool-selection.md`を足す
-5. `ci/add-dependency-review`: job`dependency-review`（`checks`の`needs`に入れる）
+5. `ci/add-dependency-review`: job`dependency-review`（`checks`の`needs`に入れる）。レビューで、`fail-on-scopes`を3つのスコープ（`runtime, development, unknown`）にし、結果を成果物`pr-report-20-dependency-review`に残して`report.yml`のコメントに載せる形を足した（Decision Logの項目）
 6. `ci/add-code-review-graph-report`: `.github/workflows/code-review-graph.yml`（job`report`。報告をStep Summaryに書くだけで、別のワークフローなので`checks`の`needs`に入れない）。`.github/dependabot.yml`に`pip`（directory`/.github/requirements`）を足す。決定の記録`docs/decisions/ci-required-and-report-only-checks.md`を足す
 
 新しく持ち込む外の物は、Actionを40桁のコミットのSHA（行末に版のコメント）、Pythonの道具（code-review-graph）を`.github/requirements/`のhash付きのrequirements、Rubyの道具を`Gemfile.lock`で固定し、Dependabotで更新する。既存のjob`rspec`の名前と合否の条件、必須チェックに登録された名前`checks`、既存のワークフローのタグ参照、lefthook、必須チェックの設定、「Allow GitHub Actions to create and approve pull requests」の設定、GitHubのリポジトリの設定（code scanningのdefault setupを含む）は変えない。必須チェックへの登録は人が決める。
@@ -54,7 +54,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 4. `.github/requirements/*.txt`のすべてのパッケージの行が`--hash=sha256:`を持ち、スクラッチのvenvで`pip install --require-hashes`が通る
 5. 実際のPRの上で各新jobが成功し、`rspec`が成果物`pr-report-10-coverage`にカバレッジの率を残し、`report`のStep Summaryにcode-review-graphの報告が出る。`report.yml`がPRに1つのコメントでカバレッジの率を載せ、次のpushで同じコメントを上書きすることは、マージ後に判定
 6. 実際のPRの上で`Analyze (ruby)`が成功し、PRに`CodeQL`のチェックが付く。落ちた場合は、原因がdefault setupなら人に知らせた
-7. `dependency-review`が成功する。脆弱性のある版のgemを足すと落ちることを、捨てるPRで見た
+7. `dependency-review`が成功する。脆弱性のある版のgemを足すと落ちることを、捨てるPRで見た。レビューで追記: `fail-on-scopes`が3つのスコープのため、`development`・`unknown`と分類された依存の脆弱性でも落ちる。検出で落ちるときも成果物`pr-report-20-dependency-review`ができ、`report.yml`（`PR report`）がPRのコメントに載せる。コメントに載ることは、マージ後に判定
 8. `docs/decisions/`に新しい決定が2ファイルあり、それぞれ段4・段6に入っていて、`docs/decisions/index.md`から辿れ、`check-docs.sh`が通る
 9. `lefthook.yml`と`.lefthook/`に差分が無い。job`rspec`の名前と合否の条件、`checks`の名前が変わっていない
 10. PRが6段の一直線のスタックで、各PRの本文に、そのPRで新しくできるチェックの表示名と登録名が、実際のChecksの画面の名前のとおりに書かれている
