@@ -14,7 +14,7 @@
 
 tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/workflows/ci.yml`）しかない。テストのカバレッジ、Rails の静的解析、コードの脆弱性の解析、PR で新しく入る依存の既知の脆弱性、変更の影響の報告が CI で見えない。
 
-依頼 tb-wtiom は、SimpleCov・Brakeman・CodeQL（Ruby）・Semgrep（Rails の規則）・Dependency Review・code-review-graph を PR ごとの CI に入れ、外から持ち込む物（Action、Python の道具の本体、規則）の版を不変の ID で固定し、道具を選んだ理由と必須チェックにする物としない物を `docs/decisions/` に残すことを求めている。PR は道具のまとまりごとに分ける。必須チェックの設定、「Allow GitHub Actions to create and approve pull requests」の設定、lefthook は変えない。
+依頼 tb-wtiom は、SimpleCov・Brakeman・CodeQL（Ruby）・Dependency Review・code-review-graph を PR ごとの CI に入れ、外から持ち込む物（Action、Python の道具の本体）の版を不変の ID で固定し、道具を選んだ理由と必須チェックにする物としない物を `docs/decisions/` に残すことを求めている。PR は道具のまとまりごとに分ける。必須チェックの設定、「Allow GitHub Actions to create and approve pull requests」の設定、lefthook は変えない。
 
 ### W6H
 
@@ -24,12 +24,12 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 - Where（どこに）: `.github/workflows/ci.yml`（既存に新ジョブ）、`.github/workflows/codeql.yml`（新規）、`.github/workflows/code-review-graph.yml`（新規）、`.github/requirements/`（新規）、`.github/dependabot.yml`、`Gemfile`・`Gemfile.lock`、`spec/spec_helper.rb`、`.gitignore`、`docs/decisions/`
 - Why（なぜ）: カバレッジと安全性の問題と変更の影響を PR の時点で見えるようにし、後で必須チェックを選べる材料を作る。外の物を固定するのは、コードを変えていない PR の結果が外の更新で変わるのを防ぐため
 - How（どうやって）: 道具の CLI を CI のステップで直接走らせる。Action は 40 桁の SHA、Python の道具は hash 付き requirements、Ruby の道具は `Gemfile.lock` で固定し、Dependabot で更新する。PR は git-spice の 4 段の一直線のスタック
-- How much（どれだけ）: PR 4 本、新しいジョブ 5 つ（`brakeman`・`semgrep`・`dependency-review`・`Analyze (ruby)`・`report`）、決定の記録 2 ファイル
+- How much（どれだけ）: PR 4 本、新しいジョブ 4 つ（`brakeman`・`dependency-review`・`Analyze (ruby)`・`report`）、決定の記録 2 ファイル
 
 ### User Stories
 
 - US-1: リポジトリの持ち主として、PR ごとにテストのカバレッジの率を見たい。ただし率で PR を落としたくない
-- US-2: リポジトリの持ち主として、Rails の危ない書き方（Brakeman・Semgrep）とコードの脆弱性（CodeQL）を PR の時点で知りたい
+- US-2: リポジトリの持ち主として、Rails の危ない書き方（Brakeman）とコードの脆弱性（CodeQL）を PR の時点で知りたい
 - US-3: リポジトリの持ち主として、PR で新しく入る依存に既知の脆弱性があれば PR を止めたい
 - US-4: リポジトリの持ち主として、PR の変更の影響（code-review-graph）を報告として見たい。ただしリスクの点数で PR を落としたり必須にしたりしたくない
 - US-5: リポジトリの持ち主として、後で必須チェックに登録できるよう、新しくできるチェックの実際の表示名と登録名を PR の本文で知りたい
@@ -38,9 +38,9 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 ### Technical Stories
 
 - TS-1: 外の Action を SHA で固定し、Dependabot の `github-actions` で更新できるようにする
-- TS-2: Python の道具（Semgrep、code-review-graph）の本体と全依存を hash 付きの requirements で固定し、Dependabot の `pip` で更新できるようにする
+- TS-2: Python の道具（code-review-graph）の本体と全依存を hash 付きの requirements で固定し、Dependabot の `pip` で更新できるようにする
 - TS-3: code-review-graph の公式の composite Action は中の Action がタグ参照で本体の版も浮くため使わず、CLI を直接走らせ、レンダラを本体と同じ版のタグの SHA で取り出す
-- TS-4: Semgrep の規則を `semgrep/semgrep-rules` の固定の SHA から取り出し、リポジトリには写さない（Semgrep Rules License v1.0 は再配布を許さないと読めるため）
+- TS-4: 取り下げ（Semgrep は採らない）
 - TS-5: 新しいジョブを既存の `ci.yml` の型（`on: pull_request`、`permissions: contents: read`、checkout の `persist-credentials: false`、Ruby の道具は `ruby:4.0.0` コンテナと同じキーの `actions/cache`）に合わせる
 
 ### Behavior Requirements
@@ -72,13 +72,9 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 - ジョブ `analyze`（表示名 `Analyze (ruby)`）、matrix は使わない。`github/codeql-action/init`（`languages: ruby`、`build-mode: none`）→ `github/codeql-action/analyze`。どちらも SHA 固定
 - 結果は code scanning に上がり、GitHub が PR に `CodeQL` のチェックを付ける
 
-#### REQ-005: Semgrep が Rails の規則で見つけたらジョブが落ちる
+#### REQ-005: 取り下げ（Semgrep は採らない）
 
-- `ci.yml` に新ジョブ `semgrep`（`ubuntu-latest`、コンテナなし）を足す
-- 手順: checkout（SHA 固定、`persist-credentials: false`）→ `actions/checkout` で `semgrep/semgrep-rules` を固定の SHA で `path: .semgrep-rules`・`sparse-checkout: ruby/rails`・`persist-credentials: false` で取り出し、`mv .semgrep-rules "$RUNNER_TEMP/semgrep-rules"` でワークスペースの外へ移す → `actions/setup-python`（SHA 固定、Python の版も固定）→ `pip install --require-hashes -r .github/requirements/semgrep.txt` → `semgrep scan --config "$RUNNER_TEMP/semgrep-rules/ruby/rails" --metrics=off --error`
-- `.github/requirements/semgrep.in` に直接の依存（`semgrep` の版の指定）を 1 行置き、そこから全依存を hash 付きで並べた `.github/requirements/semgrep.txt` を作る
-- 今の main で見つかる物は、PR 2 の中で直すか、その行に `# nosemgrep: 規則のID` を付けて外す。外す理由はコードのコメントに書き、`.claude/rules/code-comments.md` に従う
-- 規則の SHA は Dependabot の対象外で、手で更新する（REQ-011 の記録の Consequences に書く）
+- Semgrep は採らない。Brakeman（REQ-002）と CodeQL（REQ-004）にする。番号は他の記述から参照されるため、欠番にせず残す
 
 #### REQ-006: Dependency Review が脆弱性のある依存の追加を止める
 
@@ -144,7 +140,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 #### REQ-012: 決定の記録「必須チェックにする物としない物」を PR 4 に入れる
 
 - `docs/decisions/ci-required-and-report-only-checks.md` を新しく作り、`docs/decisions/index.md` に 1 行足す。形は `.claude/rules/decisions-maintenance.md` に従う
-- Decision: 合否を返すチェック（必須チェックの候補）は `rspec`・`checks`・`brakeman`・`semgrep`・`dependency-review`・`Analyze (ruby)` と code scanning の `CodeQL`。報告だけの物は、カバレッジの率・code-review-graph（fail-on-risk を付けない）・ミューテーションテスト（入れる場合）。必須チェックへの登録はユーザーが決める
+- Decision: 合否を返すチェック（必須チェックの候補）は `rspec`・`checks`・`brakeman`・`dependency-review`・`Analyze (ruby)` と code scanning の `CodeQL`。報告だけの物は、カバレッジの率・code-review-graph（fail-on-risk を付けない）・ミューテーションテスト（入れる場合）。必須チェックへの登録はユーザーが決める
 - Considered Options: カバレッジにしきい値を付ける、code-review-graph に fail-on-risk を付ける／必須にする、ミューテーションテストを必須にする、採用した形。理由は REQ-011 と同じく確かめた事実だけで書く（Open Questions の Q2）
 - Consequences に、code-review-graph のレンダラの SHA を本体の版に合わせて手で更新することを書く
 - Related Files は `.github/workflows/ci.yml`、`.github/workflows/code-review-graph.yml`、`spec/spec_helper.rb` など
@@ -158,7 +154,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 
 #### REQ-014: 道具が問題を見つけたとき・解析できなかったときの扱い
 
-- Brakeman・Semgrep・Dependency Review が問題を見つけたら、そのジョブが落ちる。必須にするかはユーザーが決める
+- Brakeman・Dependency Review が問題を見つけたら、そのジョブが落ちる。必須にするかはユーザーが決める
 - code-review-graph の解析が走らなかった（レンダラの終了コード 4）ときはジョブを落とす。リスクの点数では落とさない
 - カバレッジの率では落とさない
 - 実際の PR で `Analyze (ruby)` が落ち、原因が code scanning の default setup の有効（advanced setup の結果の取り込みの失敗）なら、設定は変えず、ユーザーに default setup を止めるよう知らせる
@@ -179,12 +175,9 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
   - 例: 今の main → 警告 0 件、終了コード 0（2026-11-18 に Brakeman 8.1.0 で確かめた）
   - 例: `params` を文字列で `where` に入れる行を足す → 終了コードが 0 以外（確かめた後で戻す）
 
-#### REQ-005（Semgrep）
+#### REQ-005（取り下げ）
 
-- 規則: 見つかればジョブが落ちる
-  - 例: 今の main で見つかった物 → PR 2 の中で直すか、`# nosemgrep: 規則のID` と理由のコメントで外す。外した後に `semgrep` ジョブが成功する
-- 規則: 規則は固定の SHA から取り、scan の対象に入れない
-  - 例: 規則のディレクトリは `$RUNNER_TEMP` に移してから scan する
+- Semgrep は採らないため、この要件に対する例は無い
 
 #### REQ-006（Dependency Review）
 
@@ -205,7 +198,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 - 規則: 新しい `uses:` は 40 桁の SHA と版のコメント
   - 例: `uses: actions/checkout@<40 桁の 16 進> # v6.0.0` は満たす。`@v6` は満たさない
 - 規則: requirements の全パッケージに hash
-  - 例: スクラッチの venv で `pip install --require-hashes -r .github/requirements/semgrep.txt` が通る
+  - 例: スクラッチの venv で `pip install --require-hashes -r .github/requirements/<requirements のファイル>` が通る
 
 #### REQ-014（default setup との衝突）
 
@@ -219,7 +212,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 4. AC-4（REQ-005、REQ-007、REQ-008）: `.github/requirements/*.txt` のすべてのパッケージの行が `--hash=sha256:` を持ち、スクラッチの venv で `pip install --require-hashes` が通る（開発コンテナに pip が無いので、`venv --without-pip` と `get-pip.py` などでスクラッチの場所に用意し、リポジトリは汚さない）
 5. AC-5（REQ-001、REQ-002、REQ-005、REQ-006、REQ-007）: 実際の PR の上で各新ジョブが成功し、`rspec` の Step Summary にカバレッジの率、`report` の Step Summary に code-review-graph の Markdown が出る
 6. AC-6（REQ-004、REQ-014）: 実際の PR の上で `Analyze (ruby)` が成功し、PR に `CodeQL` のチェックが付く。落ちた場合は REQ-014 の扱いをした
-7. AC-7（REQ-005）: `semgrep` が今のコードで成功する（見つかった物は直したか、理由付きで外した）
+7. AC-7（REQ-005）: 取り下げ（Semgrep は採らない）
 8. AC-8（REQ-006）: `dependency-review` が成功する。脆弱性のある版の gem を足すと落ちることを、捨てる PR かローカルの確かめで見た（方法は計画で決める）
 9. AC-9（REQ-011、REQ-012）: `docs/decisions/` に新しい決定が 2 ファイルあり、それぞれ REQ-010 の段（PR 2、PR 4）に入っていて、`index.md` から辿れ、`checks` ジョブの `check-docs.sh` が通る
 10. AC-10（REQ-003、REQ-013）: `lefthook.yml` と `.lefthook/` に差分が無い。既存の `rspec`・`checks` のジョブ名と合否の条件が変わっていない
@@ -298,7 +291,7 @@ tascon-backend の PR ごとの CI には今、`rspec` と `checks`（`.github/w
 | REQ-002 | covered | Brakeman が警告を見つけたらジョブが落ちる |
 | REQ-003 | covered | 既存のジョブとワークフローを変えない |
 | REQ-004 | covered | CodeQL が Ruby のコードを解析する |
-| REQ-005 | covered | Semgrep が Rails の規則で見つけたらジョブが落ちる |
+| REQ-005 | 取り下げ | Semgrep は採らない |
 | REQ-006 | covered | Dependency Review が脆弱性のある依存の追加を止める |
 | REQ-007 | covered | code-review-graph は報告だけで、リスクの点数では落とさない |
 | REQ-008 | covered | 新しく持ち込む外の物はすべて不変の ID で固定する |
@@ -515,6 +508,6 @@ reusable workflow（呼び出し側・呼ばれる側）と matrix は使わな�
 - この仕様の置き場所: 承認の時点の「リポジトリには写さない」を改め、この仕様と計画をリポジトリの`docs/design/`に置いた。上の節に出る作業用の置き場（`.gc-artifacts/`）のパスは、承認の時点の記録として残す
 - スタックの段: REQ-010の4段に、文書だけのブランチと、`ci.yml`の`checks`をジョブに分けるブランチを、一番下に足して6段にした
 - 必須チェック: 登録するのは`ci.yml`の`checks`（と`Validate PR title`）だけにした。`checks`は全部のジョブを`needs`で待つまとめ役のjobで、`if: always()`を付け、1つでも成功以外なら落ちる。REQ-003の「既存のジョブを変えない」は、job`checks`の手順をジョブに分ける変更で置き換え、名前`checks`は保った
-- `checks`の`needs`に入れる物: `rspec`、分けたjob、`brakeman`（REQ-002）、`semgrep`（REQ-005）、`dependency-review`（REQ-006）、`codeql`（REQ-004。`codeql.yml`を再利用ワークフローとして呼ぶjob）。入れない物: code-review-graph（REQ-007。報告だけ）
+- `checks`の`needs`に入れる物: `rspec`、分けたjob、`brakeman`（REQ-002）、`dependency-review`（REQ-006）、`codeql`（REQ-004。`codeql.yml`を再利用ワークフローとして呼ぶjob）。入れない物: code-review-graph（REQ-007。報告だけ）
 - 決定の記録（REQ-011・REQ-012）: 合否を返すチェックを、`checks`の`needs`に入れる物へ書き直した
 - PRへの報告（REQ-001、REQ-003）: カバレッジの率を`rspec`のStep Summaryに書く形を改め、PRへの報告は、まとめ役のワークフロー`.github/workflows/report.yml`（ワークフロー`PR report`、job`comment`）が1つのコメントに書き、同じコメントを上書きする形にした。`rspec`は、`coverage/.last_run.json`の率を短いMarkdown`coverage/pr-report.md`に書き、成果物`pr-report-10-coverage`（`actions/upload-artifact`をSHAで固定、保持7日）として残すだけで、PRにコメントを書かない。REQ-003の「`rspec`に足すのは報告のステップ1つ」は2つ（率のMarkdownを書く・成果物として残す）になった。`report.yml`は`workflow_run`（`types: completed`、`workflows`は`CI`）で動き、`pull_request`から起きた実行だけを扱う。権限は`actions: read`・`contents: read`・`pull-requests: write`で、`pull-requests: write`を持つのはこのワークフローだけ。PRのコードは取り出さず動かさず、外のActionは使わずにランナーの`gh`・`jq`・`unzip`だけで動く。実行のコミットを先頭に持つ開いたPRだけに書き、そのコミットの`pull_request`のすべての実行から名前が`pr-report-`で始まる期限切れでない成果物を集め（同じ名前は新しい方）、名前の順に並べ、届いた分だけ載せる。印`<!-- pr-report -->`で始まる`github-actions[bot]`のコメントがあれば上書きする。必須のチェックにはしない。今あるワークフローに報告を足すときは、成果物`pr-report-<2桁の順>-<中身>`を残すステップを足すだけにし、新しいワークフローを足すときだけ`report.yml`の`workflows`に1行足す。`workflow_run`のワークフローはmainにある版だけが動くため、`report.yml`がコメントを書くことはmainへのマージ後に確かめる（AC-5のうちカバレッジの部分）。code-review-graph（REQ-007）の「PRへのコメントは書かない」もこの形にそろえ、段6で改める。報告の2つのステップは`continue-on-error: true`で、報告の失敗で`rspec`を落とさない。`report.yml`はコメントを書く直前に、PRが開いていて先頭がまだそのコミットかを確かめ直す
