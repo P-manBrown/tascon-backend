@@ -42,6 +42,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 - Semgrepは採らず、BrakemanとCodeQLにする。Semgrepの`ruby/rails`のsecurity規則51本のうち19本は`brakeman/`配下でBrakemanと重なり、29本は確かさの低い`audit/`で、規則のSHAの手更新・ライセンス・Pythonの道具のhash固定・`nosemgrep`の印8件の手間が見合わないため。Semgrepの強み（自分たちの規則を書くこと）は、今は使っていない。
 - `.github/dependabot.yml`の`pip`の項目は、Semgrepを採らないことにしたので、段4ではなく段6（`ci/add-code-review-graph-report`）で足す。`.github/requirements/`に最初のファイルが入る段に、そのファイルを更新する項目を置き、何のための項目か分かるようにするため。
 - レビュー（PR `ci/add-dependency-review`）で、job`dependency-review`に`fail-on-scopes: runtime, development, unknown`を足した。上の「job`dependency-review`は…`with:`は付けない」の決定を、この点だけ改める（その行は承認の時点の記録として残す）。`actions/dependency-review-action`の`fail-on-scopes`の既定は`runtime`だけで、GitHubが`development`か`unknown`と分類した依存に脆弱性があっても通るため、「重さによらず既知の脆弱性のある依存の追加で落とす」を満たさない場合があった。`fail-on-severity`は既定（`low`）のまま、ライセンスの確かめの入力は引き続き使わない。Bundlerの依存をGitHubがどのスコープに分類するかは確かめていない（確かめるより全スコープを指定する方が安く確実なため）
+- レビュー（PR `ci/add-dependency-review`）で、job`dependency-review`の結果を、PRへのコメント（`report.yml`）にも載せることにした。アクションの標準のコメント（`comment-summary-in-pr`）は`never`のままにする。ジョブに`pull-requests: write`を持たせないため（PRへのコメントは`report.yml`だけが書く決まり）。アクションの出力`comment-content`を、`if: always()`と`continue-on-error: true`のステップで`pr-report-20-dependency-review`の成果物（保持7日）に残す。検出で落ちるときも載せるため。`comment-content`は検出で失敗するときも出力される（アクションのソース`main.ts`で、検出は`core.setFailed`で記録するだけで処理は続くため）。依存の変更が無いときは出力が空で、成果物は作らない（`if-no-files-found: ignore`）。コメントに載るのは成果物が64KiB以下のときだけ。`actions/checkout`は、アクションがリポジトリのファイルを読まない（`config-file`を使わない）ため不要と見られるが、READMEの使用例に合わせて残す
 
 ## Validation and Acceptance
 
