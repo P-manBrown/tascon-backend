@@ -41,6 +41,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 - CodeQLは`codeql.yml`を再利用ワークフロー（`workflow_call`）にして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる。mainへのpushでは`codeql.yml`が直接動く。別のワークフローのままだと`needs`で待てず、必須チェックの登録を`checks`とは別に増やすことになり、必須チェックを`checks`に集める決まりに反するため。`ci.yml`に`push`（main）を足してjobを移す案は、他の全jobがmainのpushでも走るため採らなかった。
 - Semgrepは採らず、BrakemanとCodeQLにする。Semgrepの`ruby/rails`のsecurity規則51本のうち19本は`brakeman/`配下でBrakemanと重なり、29本は確かさの低い`audit/`で、規則のSHAの手更新・ライセンス・Pythonの道具のhash固定・`nosemgrep`の印8件の手間が見合わないため。Semgrepの強み（自分たちの規則を書くこと）は、今は使っていない。
 - `.github/dependabot.yml`の`pip`の項目は、Semgrepを採らないことにしたので、段4ではなく段6（`ci/add-code-review-graph-report`）で足す。`.github/requirements/`に最初のファイルが入る段に、そのファイルを更新する項目を置き、何のための項目か分かるようにするため。
+- レビュー（PR `ci/add-dependency-review`）で、job`dependency-review`に`fail-on-scopes: runtime, development, unknown`を足した。上の「job`dependency-review`は…`with:`は付けない」の決定を、この点だけ改める（その行は承認の時点の記録として残す）。`actions/dependency-review-action`の`fail-on-scopes`の既定は`runtime`だけで、GitHubが`development`か`unknown`と分類した依存に脆弱性があっても通るため、「重さによらず既知の脆弱性のある依存の追加で落とす」を満たさない場合があった。`fail-on-severity`は既定（`low`）のまま、ライセンスの確かめの入力は引き続き使わない。Bundlerの依存をGitHubがどのスコープに分類するかは確かめていない（確かめるより全スコープを指定する方が安く確実なため）
 
 ## Validation and Acceptance
 

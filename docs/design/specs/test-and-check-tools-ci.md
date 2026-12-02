@@ -524,3 +524,4 @@ reusable workflow（呼び出し側・呼ばれる側）と matrix は使わな�
 - `codeql.yml`: `on: workflow_call`とmainへの`push`の再利用ワークフローで、`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる。PRでのチェック名は`codeql / Analyze (ruby)`（登録名も同じ）と、code scanningのチェック`CodeQL`。旧名の`CodeQL / Analyze (ruby) (pull_request)`と`CI / semgrep (pull_request)`は無い。REQ-010・チェック名の一覧のPR 2は、この2つ
 - CodeQLの指摘の扱い: 指摘は`checks`を落とさずマージも止めない（落ちるのは解析が失敗したときだけ）。止めるには、リポジトリのルールセットの「Require code scanning results」を、`codeql.yml`がmainに入りmainに解析結果ができてから有効にする。先に有効にすると結果の無いPRが待つ可能性がある（GitHubの動作は未確認）
 - `.github/dependabot.yml`の`pip`の項目（REQ-009の後半）は、PR 2ではなくPR 4（code-review-graphのrequirementsが入る段）で足す
+- Dependency Review（REQ-006）の入力: レビューで、job`dependency-review`の`actions/dependency-review-action`に`with: fail-on-scopes: runtime, development, unknown`を足した。承認の時点の「`fail-on-severity`は既定」「`with:`なし」（設計の4節）のうち、`with:`なしを改める。`fail-on-scopes`の既定は`runtime`だけで、`development`・`unknown`と分類された依存の脆弱性が通るため。`fail-on-severity`は既定（`low`）のまま、ライセンスの入力は使わない
