@@ -32,3 +32,5 @@ PRごとのCIはjob`rspec`と`checks`だけで、テストのカバレッジ、R
 - CodeQLは`codeql.yml`を再利用ワークフローとして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に含める。mainへのpushでは`codeql.yml`が直接動き、code scanningの基準を作る
 - CodeQLの指摘は、`checks`を落とさず、マージも止めない。job`codeql`は解析が失敗したときだけ落ちる。指摘でマージを止めるには、リポジトリのルールセットの「Require code scanning results」でCodeQLを必須にする。この設定は、`codeql.yml`がmainに入り、mainにCodeQLの解析結果ができてからにする。先に行うと、CodeQLの解析結果が無いPR（このスタックの下の段など）が、結果を待つ可能性がある
 - `.github/dependabot.yml`の`github-actions`は、既存のワークフローのタグ参照（`@v7`など）にも新しいmajorの更新のPRを出す
+- Dependency Review（job`dependency-review`）は、`fail-on-scopes`を`runtime, development, unknown`にして、依存のスコープによらず脆弱性で落とす（レビューで追記。アクションの既定は`runtime`だけ）。ライセンスの入力は使わない
+- PRへの報告（レビューで追記）: SimpleCovの率（job`rspec`、成果物`pr-report-10-coverage`）とDependency Reviewの結果（job`dependency-review`、成果物`pr-report-20-dependency-review`）は、成果物として残し、`report.yml`がPRの1つのコメントに載せる。上の`Decision`の「SimpleCov: …job`rspec`のStep Summaryに書く」は、この形に改めた

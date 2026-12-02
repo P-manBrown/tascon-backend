@@ -247,6 +247,37 @@ jobs:
       contents: read
       security-events: write
 
+  dependency-review:
+    name: dependency-review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        id: dependency-review
+        with:
+          fail-on-scopes: runtime, development, unknown
+      - name: Write the dependency review report
+        if: always()
+        continue-on-error: true
+        env:
+          REPORT: ${{ steps.dependency-review.outputs.comment-content }}
+        run: |
+          if [ -n "$REPORT" ]; then
+            mkdir -p "$RUNNER_TEMP/pr-report"
+            printf '%s\n' "$REPORT" > "$RUNNER_TEMP/pr-report/dependency-review.md"
+          fi
+      - name: Upload the dependency review report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-report-20-dependency-review
+          path: ${{ runner.temp }}/pr-report/dependency-review.md
+          retention-days: 7
+          if-no-files-found: ignore
+
   checks:
     name: checks
     if: always()
@@ -261,6 +292,7 @@ jobs:
       - check-plan-completion
       - brakeman
       - codeql
+      - dependency-review
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job succeeded

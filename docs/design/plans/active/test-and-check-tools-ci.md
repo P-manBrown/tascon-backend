@@ -12,7 +12,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 2. `ci/run-checks-as-parallel-jobs`: `ci.yml`のjob`checks`の手順を、ジョブごとに分けて同時に走らせる。全部のジョブを`needs`で待つまとめ役のjob`checks`（`if: always()`付きで、1つでも成功以外なら落ちる）を足す。`rspec`も`needs`に入れる
 3. `ci/add-simplecov-and-brakeman`: SimpleCov（環境変数`COVERAGE`があるときだけ動き、行のカバレッジの率をjob`rspec`が成果物`pr-report-10-coverage`に残すだけ）と、PRへの報告のまとめ役`.github/workflows/report.yml`と、job`brakeman`（`checks`の`needs`に入れる）。`.github/dependabot.yml`に`github-actions`を足す
 4. `ci/add-codeql-and-semgrep`: `.github/workflows/codeql.yml`（job`Analyze (ruby)`。`workflow_call`とmainへのpushで動く再利用ワークフローで、`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる）を足す。決定の記録`docs/decisions/test-and-check-tool-selection.md`を足す
-5. `ci/add-dependency-review`: job`dependency-review`（`checks`の`needs`に入れる）
+5. `ci/add-dependency-review`: job`dependency-review`（`checks`の`needs`に入れる）。レビューで、`fail-on-scopes`を3つのスコープ（`runtime, development, unknown`）にし、結果を成果物`pr-report-20-dependency-review`に残して`report.yml`のコメントに載せる形を足した（Decision Logの項目）
 6. `ci/add-code-review-graph-report`: `.github/workflows/code-review-graph.yml`（job`report`。報告をStep Summaryに書くだけで、別のワークフローなので`checks`の`needs`に入れない）。`.github/dependabot.yml`に`pip`（directory`/.github/requirements`）を足す。決定の記録`docs/decisions/ci-required-and-report-only-checks.md`を足す
 
 新しく持ち込む外の物は、Actionを40桁のコミットのSHA（行末に版のコメント）、Pythonの道具（code-review-graph）を`.github/requirements/`のhash付きのrequirements、Rubyの道具を`Gemfile.lock`で固定し、Dependabotで更新する。既存のjob`rspec`の名前と合否の条件、必須チェックに登録された名前`checks`、既存のワークフローのタグ参照、lefthook、必須チェックの設定、「Allow GitHub Actions to create and approve pull requests」の設定、GitHubのリポジトリの設定（code scanningのdefault setupを含む）は変えない。必須チェックへの登録は人が決める。
@@ -41,6 +41,10 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 - CodeQLは`codeql.yml`を再利用ワークフロー（`workflow_call`）にして`ci.yml`のjob`codeql`から呼び、`checks`の`needs`に入れる。mainへのpushでは`codeql.yml`が直接動く。別のワークフローのままだと`needs`で待てず、必須チェックの登録を`checks`とは別に増やすことになり、必須チェックを`checks`に集める決まりに反するため。`ci.yml`に`push`（main）を足してjobを移す案は、他の全jobがmainのpushでも走るため採らなかった。
 - Semgrepは採らず、BrakemanとCodeQLにする。Semgrepの`ruby/rails`のsecurity規則51本のうち19本は`brakeman/`配下でBrakemanと重なり、29本は確かさの低い`audit/`で、規則のSHAの手更新・ライセンス・Pythonの道具のhash固定・`nosemgrep`の印8件の手間が見合わないため。Semgrepの強み（自分たちの規則を書くこと）は、今は使っていない。
 - `.github/dependabot.yml`の`pip`の項目は、Semgrepを採らないことにしたので、段4ではなく段6（`ci/add-code-review-graph-report`）で足す。`.github/requirements/`に最初のファイルが入る段に、そのファイルを更新する項目を置き、何のための項目か分かるようにするため。
+- レビュー（PR `ci/add-dependency-review`）で、job`dependency-review`に`fail-on-scopes: runtime, development, unknown`を足した。上の「job`dependency-review`は…`with:`は付けない」の決定を、この点だけ改める（その行は承認の時点の記録として残す）。`actions/dependency-review-action`の`fail-on-scopes`の既定は`runtime`だけで、GitHubが`development`か`unknown`と分類した依存に脆弱性があっても通るため、「重さによらず既知の脆弱性のある依存の追加で落とす」を満たさない場合があった。`fail-on-severity`は既定（`low`）のまま、ライセンスの確かめの入力は引き続き使わない。Bundlerの依存をGitHubがどのスコープに分類するかは確かめていない（確かめるより全スコープを指定する方が安く確実なため）
+- レビュー（PR `ci/add-dependency-review`）で、job`dependency-review`の結果を、PRへのコメント（`report.yml`）にも載せることにした。アクションの標準のコメント（`comment-summary-in-pr`）は`never`のままにする。ジョブに`pull-requests: write`を持たせないため（PRへのコメントは`report.yml`だけが書く決まり）。アクションの出力`comment-content`を、`if: always()`と`continue-on-error: true`のステップで`pr-report-20-dependency-review`の成果物（保持7日）に残す。検出で落ちるときも載せるため。`comment-content`は検出で失敗するときも出力される（アクションのソース`main.ts`で、検出は`core.setFailed`で記録するだけで処理は続くため）。依存の変更が無いときは出力が空で、成果物は作らない（`if-no-files-found: ignore`）。コメントに載るのは成果物が64KiB以下のときだけ。`actions/checkout`は、アクションがリポジトリのファイルを読まない（`config-file`を使わない）ため不要と見られるが、READMEの使用例に合わせて残す
+- レビュー（PR `ci/add-dependency-review`）で、ルール`.claude/rules/github-workflows.md`の「PRへの報告」の1項目目を、「合否を決めない報告（カバレッジの率など）は」から「PRのコメントで詳細を報告する必要がある場合は、合否を決めるjobでも」に改めた。報告を成果物として残し、PRへのコメントは`report.yml`だけが書く決まりは、報告を出すjobが合否を決めるかに関わらず同じで、合否を決める報告（`dependency-review`、将来カバレッジにしきい値を付けた`rspec`）も同じ出し方になるため。「合否を決めない」と書くと、合否を決めるjobは対象外と読める。この言い換えで行動は変わらない（変更前も、`brakeman`の失敗をコメントで報告する依頼に、成果物`pr-report-<順>-<中身>`で残す方針を答えた）が、対象を分かりやすくする書き換えとして残した
+- 上のルールの書き換えから、「合否を決めるjobでも」を外した。報告の出し方は合否を決めるかに関わらず同じで、ルールには今の正しい手順だけを書くため。「PRのコメントで詳細を報告する必要がある場合は」だけで対象は足りる。ルールは「PRのコメントで詳細を報告する必要がある場合は、名前が`pr-report-<2桁の順>-<中身>`の短いMarkdownの成果物として残すだけにする」となった
 
 ## Validation and Acceptance
 
@@ -50,7 +54,7 @@ PRごとのCI（`.github/workflows/ci.yml`のワークフロー`CI`）には、j
 4. `.github/requirements/*.txt`のすべてのパッケージの行が`--hash=sha256:`を持ち、スクラッチのvenvで`pip install --require-hashes`が通る
 5. 実際のPRの上で各新jobが成功し、`rspec`が成果物`pr-report-10-coverage`にカバレッジの率を残し、`report`のStep Summaryにcode-review-graphの報告が出る。`report.yml`がPRに1つのコメントでカバレッジの率を載せ、次のpushで同じコメントを上書きすることは、マージ後に判定
 6. 実際のPRの上で`Analyze (ruby)`が成功し、PRに`CodeQL`のチェックが付く。落ちた場合は、原因がdefault setupなら人に知らせた
-7. `dependency-review`が成功する。脆弱性のある版のgemを足すと落ちることを、捨てるPRで見た
+7. `dependency-review`が成功する。脆弱性のある版のgemを足すと落ちることを、捨てるPRで見た。レビューで追記: `fail-on-scopes`が3つのスコープのため、`development`・`unknown`と分類された依存の脆弱性でも落ちる。検出で落ちるときも成果物`pr-report-20-dependency-review`ができ、`report.yml`（`PR report`）がPRのコメントに載せる。コメントに載ることは、マージ後に判定
 8. `docs/decisions/`に新しい決定が2ファイルあり、それぞれ段4・段6に入っていて、`docs/decisions/index.md`から辿れ、`check-docs.sh`が通る
 9. `lefthook.yml`と`.lefthook/`に差分が無い。job`rspec`の名前と合否の条件、`checks`の名前が変わっていない
 10. PRが6段の一直線のスタックで、各PRの本文に、そのPRで新しくできるチェックの表示名と登録名が、実際のChecksの画面の名前のとおりに書かれている
