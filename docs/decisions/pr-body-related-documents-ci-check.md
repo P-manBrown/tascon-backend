@@ -17,7 +17,8 @@ PR本文の`### Related Documents`には、`plan-completion` skillの「PR本文
 - 前の決まりの印（🏃・⬜）の付いた行は、誤りにせず警告にとどめる。[計画の完了をPR本文のRelated DocumentsのPlan行の✅で判定する](plan-completion-by-check-mark-only.md)が「前の印の付いたPRの本文は書き換えない」と決めており、その本文のPRへのpushを失敗させないため
 - `### Related Documents`の無いPR本文は誤りにする。決まりは、計画・設計が無いPRにも`N/A`の行を書かせ、行を省かないため
 - DependabotのPRは検査しない。PRのテンプレートを使わず、Related Documentsを書かないため
-- 必須のチェック（ブランチ保護）にはしない。リポジトリの設定は人が行う
+- 必須のチェック（ブランチ保護）にする（2026-11-22に改めた。2026-11-17の決定は「必須のチェックにはしない」だった）。必須にするチェックは`checks`・`Validate PR title`・`Check Related Documents`の3つ。計画の完了の判定がPR本文のPlan行を読むので、書き方の誤りをマージの前に機械で止めるため
+- ブランチ保護の設定は人が行う。この決定はワークフローも設定も変えず、決まりだけを記す
 
 ## Considered Options
 
@@ -29,5 +30,7 @@ PR本文の`### Related Documents`には、`plan-completion` skillの「PR本文
 
 - 書き方の誤りは、PRを出した時にその行と理由とともに見える。本文を直すと`edited`で検査がやり直される
 - 前の印の付いたPRは、本文を書き換えないままpushしても失敗しない（警告だけが出る）
-- 節の無い古いPR（Dependabot以外）は、次にpush・本文を直した時に失敗が見える。必須のチェックではないのでマージは止まらない
+- 節の無い古いPR（Dependabot以外）は、次にpush・本文を直した時に失敗が見える。必須のチェックなので、直すまでマージできない
+- 本文を直す前の失敗は、本文の編集（`edited`）で検査が走り直し、結果が上書きされる。直した後は成功が最新の結果になる
+- 人がブランチ保護に3つのチェックを登録するまで、検査の失敗はGitHub上ではマージを止めない
 - 決まり（`plan-completion` skillの「PR本文のRelated Documentsの印」）や計画の置き場所を変えるときは、`check-pr-body.sh`とそのテストも合わせて変える
