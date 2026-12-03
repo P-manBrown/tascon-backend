@@ -11,7 +11,7 @@ PRごとのCIに、テストのカバレッジ、Railsの静的解析、コー�
 
 ## Decision
 
-- 合否を返し、`checks`の`needs`に入れるjobは、`ci.yml`のjob`rspec`・`checks`の手順を分けたjob（`rubocop`・`htmlbeautifier`・`debride`・`check-docs`・`pre-commit-check-tests`・`plan-completion-script-tests`・`check-plan-completion`）・`brakeman`・`semgrep`・`dependency-review`。必須チェックに登録するのは、まとめ役の`checks`だけ
+- 合否を返し、`checks`の`needs`に入れるjobは、`ci.yml`のjob`rspec`・`checks`の手順を分けたjob（`rubocop`・`htmlbeautifier`・`debride`・`check-docs`・`pre-commit-check-tests`・`plan-completion-script-tests`・`check-plan-completion`・`check-links`）・`brakeman`・`semgrep`・`dependency-review`。必須チェックに登録するのは、まとめ役の`checks`だけ
 - 合否を返すが`checks`の`needs`に入れない物: ワークフロー`CodeQL`のjob`Analyze (ruby)`と、code scanningの結果のチェック。別のワークフローで、`needs`が待てない。mainへのpushでも走らせて基準の解析をcode scanningに持たせる必要もあり、`ci.yml`には置かない。これらは`checks`とは別に必須チェックへ登録することはできるが、今は登録しない
 - 報告だけにする物
   - テストのカバレッジの率: job`rspec`のStep Summaryに書く。しきい値を付けず、率で合否を変えない
